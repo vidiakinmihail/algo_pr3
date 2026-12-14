@@ -9,11 +9,13 @@ import java.util.StringTokenizer;
 public class task2 {
 
     public static void main(String[] args) throws IOException {
+        // 1. Читаем число вершин (n), рёбер (m) и стартовую вершину (s)
         FastReader reader = new FastReader();
         int n = reader.nextInt();
         int m = reader.nextInt();
         int s = reader.nextInt();
 
+        // 2. Создаём ориентированный взвешенный граф (directed = true)
         Graph graph = new AdjacencyListGraph(n, true);
         for (int i = 0; i < m; i++) {
             int u = reader.nextInt();
@@ -22,6 +24,7 @@ public class task2 {
             graph.addEdge(u, v, w);
         }
 
+        // 3. Запускаем Дейкстру; если в графе есть вес < 0, поймаем исключение и выведем INVALID
         try {
             DijkstraResult result = Dijkstra.search(graph, s);
             System.out.println(formatDistances(result));
@@ -45,6 +48,7 @@ public class task2 {
         return sb.toString();
     }
 
+    // Быстрое чтение чисел с клавиатуры (System.in)
     private static final class FastReader {
         private final BufferedReader reader = new BufferedReader(new InputStreamReader(System.in));
         private StringTokenizer tokenizer;
@@ -69,6 +73,7 @@ public class task2 {
         }
     }
 
+    // ===== ИНТЕРФЕЙС ГРАФА =====
     interface Graph {
 
         int vertexCount();
@@ -86,6 +91,7 @@ public class task2 {
 
     }
 
+    // Узел списка смежности (куда ведёт ребро, его вес и ссылка на следующее ребро)
     static class AdjacencyListNode {
 
         private int to;
@@ -123,6 +129,8 @@ public class task2 {
         }
     }
 
+    // ===== РЕАЛИЗАЦИЯ ГРАФА (СПИСКИ СМЕЖНОСТИ) =====
+    // В heads[u] хранится начало списка исходящих рёбер вершины u
     static class AdjacencyListGraph implements Graph {
 
         private final AdjacencyListNode[] heads;
@@ -189,6 +197,7 @@ public class task2 {
         }
     }
 
+    // Проверки корректности графа и номера вершины
     static final class GraphChecks {
 
         private GraphChecks() { }
@@ -208,6 +217,8 @@ public class task2 {
 
     }
 
+    // ===== САМОПИСНАЯ БИНАРНАЯ МИН-КУЧА (ОЧЕРЕДЬ С ПРИОРИТЕТОМ) =====
+    // Позволяет быстро доставать вершину с наименьшим текущим расстоянием
     static final class BinaryMinHeap<T> {
         private static final int DEFAULT_CAPACITY = 8;
 
@@ -307,6 +318,7 @@ public class task2 {
         }
     }
 
+    // Результат работы Дейкстры: массив кратчайших расстояний и предков
     static final class DijkstraResult {
         public static final long UNREACHABLE = Long.MAX_VALUE;
 
@@ -335,27 +347,32 @@ public class task2 {
         }
     }
 
+    // ===== АЛГОРИТМ ДЕЙКСТРЫ =====
     static final class Dijkstra {
         private Dijkstra() { }
 
         public static DijkstraResult search(Graph graph, int source) {
             GraphChecks.requireVertex(graph, source);
+            // Сначала проверяем весь граф: Дейкстра не работает с отрицательными весами
             validateNonNegativeWeights(graph);
 
             int n = graph.vertexCount();
             long[] distance = new long[n];
             int[] parent = new int[n];
-            Arrays.fill(distance, DijkstraResult.UNREACHABLE);
+            Arrays.fill(distance, DijkstraResult.UNREACHABLE); // изначально все вершины недостижимы
             Arrays.fill(parent, -1);
             distance[source] = 0;
 
+            // В куче храним пары (вершина, расстояние), сверху всегда минимальное расстояние
             BinaryMinHeap<Entry> queue = new BinaryMinHeap<>(
                     Comparator.comparingLong(Entry::distance).thenComparingInt(Entry::vertex));
             queue.add(new Entry(source, 0));
             while (!queue.isEmpty()) {
                 Entry current = queue.removeMin();
+                // Если к этой вершине уже найден более короткий путь — пропускаем устаревшую запись
                 if (current.distance != distance[current.vertex]) continue;
 
+                // Пробуем улучшить расстояние до всех соседей текущей вершины (релаксация)
                 graph.forEachOutgoing(current.vertex, (to, weight) -> {
                     long candidate;
                     try {
@@ -373,6 +390,7 @@ public class task2 {
             return new DijkstraResult(source, distance, parent);
         }
 
+        // Проверка ограничения задачи: обходим все рёбра графа и ищем вес < 0
         private static void validateNonNegativeWeights(Graph graph) {
             for (int vertex = 0; vertex < graph.vertexCount(); vertex++) {
                 graph.forEachOutgoing(vertex, (to, weight) -> {

@@ -9,17 +9,20 @@ import java.util.StringTokenizer;
 public class task4 {
 
     public static void main(String[] args) throws IOException {
+        // 1. Читаем число пакетов (n) и число зависимостей (m)
         FastReader reader = new FastReader();
         int n = reader.nextInt();
         int m = reader.nextInt();
 
+        // 2. Строим ориентированный граф: стрелка dependency -> pkg ("dependency нужен до pkg")
         Graph graph = new AdjacencyListGraph(n, true);
         for (int i = 0; i < m; i++) {
             int dependency = reader.nextInt();
             int pkg = reader.nextInt();
-            graph.addEdge(dependency, pkg, 1);
+            graph.addEdge(dependency, pkg, 1); // вес не важен, ставим заглушку 1
         }
 
+        // 3. Сортируем пакеты в порядке установки; если есть цикл — выводим CYCLE
         TopologicalSortResult result = TopologicalSort.sort(graph);
         if (!result.acyclic()) {
             System.out.println("CYCLE");
@@ -39,6 +42,7 @@ public class task4 {
         return sb.toString();
     }
 
+    // Быстрое чтение чисел с клавиатуры (System.in)
     private static final class FastReader {
         private final BufferedReader reader = new BufferedReader(new InputStreamReader(System.in));
         private StringTokenizer tokenizer;
@@ -55,6 +59,7 @@ public class task4 {
         }
     }
 
+    // ===== ИНТЕРФЕЙС ГРАФА =====
     interface Graph {
 
         int vertexCount();
@@ -72,6 +77,7 @@ public class task4 {
 
     }
 
+    // Узел списка смежности (один пакет, зависящий от текущего)
     static class AdjacencyListNode {
 
         private int to;
@@ -109,6 +115,8 @@ public class task4 {
         }
     }
 
+    // ===== РЕАЛИЗАЦИЯ ГРАФА (СПИСКИ СМЕЖНОСТИ) =====
+    // В heads[u] хранится список всех пакетов, которым требуется пакет u
     static class AdjacencyListGraph implements Graph {
 
         private final AdjacencyListNode[] heads;
@@ -175,6 +183,7 @@ public class task4 {
         }
     }
 
+    // Проверки корректности графа и номера вершины
     static final class GraphChecks {
 
         private GraphChecks() { }
@@ -194,12 +203,14 @@ public class task4 {
 
     }
 
+    // Результат сортировки: порядок установки и флаг, что в графе нет циклов
     record TopologicalSortResult(List<Integer> order, boolean acyclic) {
         TopologicalSortResult {
             order = List.copyOf(order);
         }
     }
 
+    // ===== ТОПОЛОГИЧЕСКАЯ СОРТИРОВКА (АЛГОРИТМ КАНА) =====
     static final class TopologicalSort {
         private TopologicalSort() { }
 
@@ -210,24 +221,28 @@ public class task4 {
             }
 
             int n = graph.vertexCount();
+            // 1. Считаем входящие стрелки: indegree[v] — сколько зависимостей нужно поставить до пакета v
             int[] indegree = new int[n];
             for (int vertex = 0; vertex < n; vertex++) {
                 graph.forEachOutgoing(vertex, (to, weight) -> indegree[to]++);
             }
 
+            // 2. Все пакеты без зависимостей (indegree == 0) готовы к установке прямо сейчас
             PriorityQueue<Integer> ready = new PriorityQueue<>();
             for (int vertex = 0; vertex < n; vertex++) {
                 if (indegree[vertex] == 0) ready.add(vertex);
             }
 
+            // 3. Ставим готовые пакеты и уменьшаем счётчик ожидания у всех, кто от них зависел
             List<Integer> order = new ArrayList<>(n);
             while (!ready.isEmpty()) {
                 int vertex = ready.remove();
                 order.add(vertex);
                 graph.forEachOutgoing(vertex, (to, weight) -> {
-                    if (--indegree[to] == 0) ready.add(to);
+                    if (--indegree[to] == 0) ready.add(to); // зависимости выполнены -> можно ставить
                 });
             }
+            // Если удалось поставить все n пакетов — цикла нет (acyclic == true), иначе есть цикл
             return new TopologicalSortResult(order, order.size() == n);
         }
     }

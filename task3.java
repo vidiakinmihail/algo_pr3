@@ -10,10 +10,12 @@ import java.util.function.Consumer;
 public class task3 {
 
     public static void main(String[] args) throws IOException {
+        // 1. Читаем число датчиков (n) и число возможных кабелей (m)
         FastReader reader = new FastReader();
         int n = reader.nextInt();
         int m = reader.nextInt();
 
+        // 2. Создаём неориентированный граф в виде списка рёбер (удобно для сортировки в Краскале)
         EdgeGraph graph = new EdgeListGraph(n, false);
         for (int i = 0; i < m; i++) {
             int u = reader.nextInt();
@@ -22,10 +24,12 @@ public class task3 {
             graph.addEdge(u, v, w);
         }
 
+        // 3. Строим минимальный остов и выводим суммарную стоимость и число выбранных рёбер
         MinimumSpanningForest forest = Kruskal.minimumSpanningForest(graph);
         System.out.println("cost=" + forest.totalWeight() + " edges=" + forest.edges().size());
     }
 
+    // Быстрое чтение чисел с клавиатуры (System.in)
     private static final class FastReader {
         private final BufferedReader reader = new BufferedReader(new InputStreamReader(System.in));
         private StringTokenizer tokenizer;
@@ -50,6 +54,7 @@ public class task3 {
         }
     }
 
+    // ===== ИНТЕРФЕЙСЫ ГРАФА =====
     interface Graph {
 
         int vertexCount();
@@ -67,14 +72,18 @@ public class task3 {
 
     }
 
+    // Расширение графа: умеет выдавать сразу все рёбра целиком
     interface EdgeGraph extends Graph {
 
         void forEachEdge(Consumer<WeightedEdge> consumer);
 
     }
 
+    // Описание одного взвешенного ребра (откуда, куда, вес)
     record WeightedEdge(int from, int to, long weight) { }
 
+    // ===== РЕАЛИЗАЦИЯ ГРАФА (СПИСОК РЁБЕР) =====
+    // Все рёбра хранятся в одном общем списке ArrayList
     static final class EdgeListGraph implements EdgeGraph {
         private final int vertexCount;
         private final boolean directed;
@@ -142,6 +151,8 @@ public class task3 {
         }
     }
 
+    // ===== СИСТЕМА НЕПЕРЕСЕКАЮЩИХСЯ МНОЖЕСТВ (DSU / СНМ) =====
+    // Отслеживает, какие датчики уже соединены в одну группу, и умеет объединять группы
     static final class DisjointSetUnion {
         private final int[] parent;
         private final byte[] rank;
@@ -152,15 +163,17 @@ public class task3 {
             parent = new int[size];
             rank = new byte[size];
             components = size;
-            for (int i = 0; i < size; i++) parent[i] = i;
+            for (int i = 0; i < size; i++) parent[i] = i; // сначала каждый датчик — своя группа
         }
 
+        // Находит корень (главного представителя) группы со сжатием пути
         public int find(int value) {
             check(value);
             if (parent[value] != value) parent[value] = find(parent[value]);
             return parent[value];
         }
 
+        // Объединяет две группы. Возвращает false, если вершины уже в одной группе (в том числе для петли u == u)
         public boolean union(int first, int second) {
             int rootFirst = find(first);
             int rootSecond = find(second);
@@ -187,6 +200,7 @@ public class task3 {
         }
     }
 
+    // Результат Краскала: выбранные рёбра, их суммарный вес и число компонент
     record MinimumSpanningForest(List<WeightedEdge> edges, long totalWeight, int componentCount) {
         MinimumSpanningForest {
             edges = List.copyOf(edges);
@@ -197,6 +211,7 @@ public class task3 {
         }
     }
 
+    // ===== АЛГОРИТМ КРАСКАЛА =====
     static final class Kruskal {
         private Kruskal() { }
 
@@ -208,16 +223,19 @@ public class task3 {
                 throw new IllegalArgumentException("Kruskal requires an undirected graph");
             }
 
+            // 1. Выгружаем все рёбра графа и сортируем их от самого дешёвого к самому дорогому
             List<WeightedEdge> sortedEdges = new ArrayList<>();
             edgeGraph.forEachEdge(sortedEdges::add);
             sortedEdges.sort(Comparator.comparingLong(WeightedEdge::weight)
                     .thenComparingInt(WeightedEdge::from)
                     .thenComparingInt(WeightedEdge::to));
 
+            // 2. Идём по отсортированным рёбрам и берём те, что соединяют разные группы
             DisjointSetUnion dsu = new DisjointSetUnion(edgeGraph.vertexCount());
             List<WeightedEdge> chosen = new ArrayList<>();
             long totalWeight = 0;
             for (WeightedEdge edge : sortedEdges) {
+                // Для петли (u == u) или ребра внутри одной группы union вернёт false — ребро пропустится
                 if (dsu.union(edge.from(), edge.to())) {
                     chosen.add(edge);
                     totalWeight = Math.addExact(totalWeight, edge.weight());
